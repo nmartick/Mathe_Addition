@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schriftliche Addition – Reise zu den Sternen</title>
+
+  <!-- ============================================================
+       SCHRIFTLICHE ADDITION – Lernspiel für Klasse 3
+       Einzel-Datei: HTML + CSS + JavaScript
+       Keine externen Abhängigkeiten.
+  ============================================================ -->
+
+  <style>
+    /* ── CSS-Variablen / Design-Tokens ─────────────────────────── */
+    :root {
+      --sage:      #7ea882;
+      --sage-light:#b8d4ba;
+      --sage-dark: #4e7a54;
+      --blue:      #6baed4;
+      --blue-light:#c2dff0;
+      --beige:     #f5efe6;
+      --beige-dark:#e8ddd0;
+      --white:     #ffffff;
+      --text:      #2e3a2f;
+      --text-soft: #5a6e5b;
+      --star:      #f5c842;
+      --star-border:#d4a820;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --shadow:    0 4px 20px rgba(0,0,0,.10);
+      --shadow-sm: 0 2px 8px  rgba(0,0,0,.08);
+      --font-head: 'Georgia', serif;
+      --font-body: 'Trebuchet MS', 'Segoe UI', sans-serif;
+    }
+
+    /* ── Reset & Base ───────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--beige);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* Sternenhimmel-Hintergrund (CSS only, kein Blink) */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(107,174,212,.12) 0%, transparent 40%),
+        radial-gradient(circle at 80% 70%, rgba(126,168,130,.14) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(245,239,230,.6) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Hauptkarte ─────────────────────────────────────────────── */
+    #app {
+      position: relative;
+      z-index: 1;
+      background: var(--white);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 540px;
+      padding: 40px 36px 36px;
+      text-align: center;
+    }
+
+    /* ── Screens (Ansichten) ────────────────────────────────────── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── Startbildschirm ────────────────────────────────────────── */
+    #screen-start .rocket-icon {
+      font-size: 72px;
+      line-height: 1;
+      margin-bottom: 12px;
+      /* leichtes Schweben – sanft, kein Blinken */
+      animation: hover-float 3s ease-in-out infinite;
+    }
+
+    @keyframes hover-float {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-8px); }
+    }
+
+    #screen-start h1 {
+      font-family: var(--font-head);
+      font-size: 2rem;
+      color: var(--sage-dark);
+      margin-bottom: 8px;
+    }
+
+    #screen-start .subtitle {
+      font-size: 1.05rem;
+      color: var(--text-soft);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .info-box {
+      background: var(--beige);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      text-align: left;
+      font-size: .95rem;
+      line-height: 1.6;
+      color: var(--text-soft);
+      margin-bottom: 28px;
+    }
+
+    .info-box strong { color: var(--sage-dark); }
+
+    /* ── Buttons ────────────────────────────────────────────────── */
+    .btn {
+      display: inline-block;
+      padding: 14px 36px;
+      border: none;
+      border-radius: 50px;
+      font-family: var(--font-body);
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+      letter-spacing: .02em;
+    }
+
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary {
+      background: var(--sage);
+      color: var(--white);
+      box-shadow: 0 4px 14px rgba(78,122,84,.30);
+    }
+
+    .btn-primary:hover { background: var(--sage-dark); box-shadow: 0 4px 18px rgba(78,122,84,.40); }
+
+    .btn-secondary {
+      background: var(--blue-light);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      margin-top: 10px;
+    }
+
+    .btn-secondary:hover { background: var(--blue); color: var(--white); }
+
+    .btn-small {
+      padding: 8px 20px;
+      font-size: .9rem;
+    }
+
+    /* ── Spielbildschirm: Header-Zeile ──────────────────────────── */
+    #game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    #level-badge {
+      background: var(--blue-light);
+      color: var(--text);
+      border-radius: 50px;
+      padding: 5px 14px;
+      font-size: .88rem;
+      font-weight: bold;
+    }
+
+    /* Sterne-Anzeige */
+    #stars-display {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .star-icon {
+      font-size: 1.4rem;
+      filter: grayscale(1) opacity(.35);
+      transition: filter .4s, transform .3s;
+    }
+
+    .star-icon.earned {
+      filter: none;
+      transform: scale(1.15);
+    }
+
+    /* ── Fortschrittsbalken ─────────────────────────────────────── */
+    #progress-wrap {
+      background: var(--beige-dark);
+      border-radius: 50px;
+      height: 10px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    #progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--sage-light), var(--sage));
+      border-radius: 50px;
+      width: 0%;
+      transition: width .6s cubic-bezier(.34,1.56,.64,1);
+    }
+
+    /* ── Aufgaben-Karte ─────────────────────────────────────────── */
+    #task-card {
+      background: var(--beige);
+      border-radius: var(--radius-md);
+      padding: 24px 20px 20px;
+      margin-bottom: 20px;
+    }
+
+    #task-question {
+      font-family: var(--font-head);
+      font-size: 2.4rem;
+      color: var(--text);
+      letter-spacing: .04em;
+      margin-bottom: 6px;
+    }
+
+    #task-hint {
+      font-size: .88rem;
+      color: var(--text-soft);
+      margin-bottom: 14px;
+    }
+
+    /* ── Schriftliches Rechenschema ─────────────────────────────── */
+    #written-schema {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 1.55rem;
+      font-weight: bold;
+      color: var(--text);
+      display: inline-block;
+      text-align: right;
+      background: var(--white);
+      border: 2px solid var(--beige-dark);
+      border-radius: var(--radius-md);
+      padding: 14px 28px;
+      line-height: 1.7;
+      margin-bottom: 6px;
+      position: relative;
+    }
+
+    #written-schema .line-separator {
+      border-top: 2.5px solid var(--text);
+      margin: 4px 0;
+    }
+
+    #written-schema .carry-row {
+      font-size: 1rem;
+      color: var(--blue);
+      min-height: 1.2em;
+      text-align: right;
+    }
+
+    /* ── Eingabe-Bereich ────────────────────────────────────────── */
+    #input-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #answer-input {
+      font-family: var(--font-head);
+      font-size: 1.8rem;
+      width: 150px;
+      padding: 10px 16px;
+      border: 2.5px solid var(--sage-light);
+      border-radius: var(--radius-md);
+      text-align: center;
+      outline: none;
+      transition: border-color .2s;
+      background: var(--white);
+      color: var(--text);
+    }
+
+    #answer-input:focus { border-color: var(--sage); }
+
+    /* ── Feedback-Bereich ───────────────────────────────────────── */
+    #feedback {
+      min-height: 38px;
+      margin: 14px 0 6px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: var(--radius-md);
+      padding: 8px 16px;
+      transition: opacity .3s;
+    }
+
+    #feedback.correct {
+      background: #e8f5ea;
+      color: #2e7d32;
+    }
+
+    #feedback.wrong {
+      background: #fff8e1;
+      color: #795a00;
+    }
+
+    #feedback.hidden { opacity: 0; }
+
+    /* ── Raketen-Animation ──────────────────────────────────────── */
+    #rocket-wrap {
+      margin: 4px 0 20px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      background: linear-gradient(90deg, var(--blue-light) 0%, var(--beige) 100%);
+      position: relative;
+    }
+
+    #rocket {
+      font-size: 2rem;
+      position: absolute;
+      transition: left .7s cubic-bezier(.34,1.20,.64,1);
+    }
+
+    /* Sterne auf der Strecke */
+    .track-star {
+      position: absolute;
+      font-size: .9rem;
+      opacity: .45;
+    }
+
+    /* ── Abschluss-Bildschirm ───────────────────────────────────── */
+    #screen-finish .trophy {
+      font-size: 80px;
+      animation: hover-float 3s ease-in-out infinite;
+      margin-bottom: 12px;
+    }
+
+    #screen-finish h2 {
+      font-family: var(--font-head);
+      font-size: 1.8rem;
+      color: var(--sage-dark);
+      margin-bottom: 10px;
+    }
+
+    #screen-finish p {
+      color: var(--text-soft);
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    #final-stars { font-size: 2rem; margin: 14px 0 24px; letter-spacing: 4px; }
+
+    /* ── Ton-Schalter ───────────────────────────────────────────── */
+    #sound-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: var(--white);
+      border: 2px solid var(--beige-dark);
+      border-radius: 50%;
+      width: 42px; height: 42px;
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow-sm);
+      z-index: 100;
+      transition: background .2s;
+    }
+
+    #sound-toggle:hover { background: var(--beige); }
+
+    /* ── Neustart-Button ────────────────────────────────────────── */
+    #restart-btn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: var(--white);
+      border: 2px solid var(--beige-dark);
+      border-radius: 50px;
+      padding: 8px 16px;
+      font-size: .85rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      z-index: 100;
+      color: var(--text-soft);
+      transition: background .2s;
+      display: none;
+    }
+
+    #restart-btn:hover { background: var(--beige); }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 500px) {
+      #app { padding: 28px 20px 28px; }
+      #screen-start h1 { font-size: 1.6rem; }
+      #task-question { font-size: 2rem; }
+      #written-schema { font-size: 1.3rem; padding: 10px 18px; }
+      #answer-input { font-size: 1.5rem; width: 130px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- Ton-Schalter -->
+<button id="sound-toggle" title="Ton an/aus">🔊</button>
+
+<!-- Neustart-Button (erscheint während des Spiels) -->
+<button id="restart-btn" onclick="Game.restart()">↩ Neustart</button>
+
+<!-- ── Haupt-App-Container ──────────────────────────────────────── -->
+<div id="app">
+
+  <!-- ════════════ STARTBILDSCHIRM ════════════ -->
+  <section id="screen-start" class="screen active">
+    <div class="rocket-icon">🚀</div>
+    <h1>Schriftliche Addition</h1>
+    <p class="subtitle">Starte deine Reise zu den Sternen<br>und rechne dich durch das Weltall!</p>
+
+    <div class="info-box">
+      <strong>So geht's:</strong><br>
+      Addiere die beiden Zahlen schriftlich.<br>
+      Vergiss den <strong>Übertrag</strong> nicht! 🌟<br><br>
+      Bei jeder richtigen Aufgabe bewegt sich<br>
+      deine Rakete weiter ins All.
+    </div>
+
+    <button class="btn btn-primary" onclick="Game.start()">🚀 Los geht's!</button>
+  </section>
+
+  <!-- ════════════ SPIELBILDSCHIRM ════════════ -->
+  <section id="screen-game" class="screen">
+
+    <!-- Kopfzeile: Level + Sterne -->
+    <div id="game-header">
+      <span id="level-badge">Stufe 1</span>
+      <div id="stars-display">
+        <!-- wird per JS befüllt -->
+      </div>
+    </div>
+
+    <!-- Fortschrittsbalken -->
+    <div id="progress-wrap">
+      <div id="progress-bar"></div>
+    </div>
+
+    <!-- Raketen-Strecke -->
+    <div id="rocket-wrap">
+      <!-- Hintergrund-Sterne -->
+      <span class="track-star" style="left:18%;top:12px">✦</span>
+      <span class="track-star" style="left:35%;top:30px">✦</span>
+      <span class="track-star" style="left:55%;top:10px">✦</span>
+      <span class="track-star" style="left:72%;top:28px">✦</span>
+      <span class="track-star" style="left:88%;top:16px">✦</span>
+      <span id="rocket">🚀</span>
+    </div>
+
+    <!-- Aufgaben-Karte -->
+    <div id="task-card">
+      <div id="task-question">— + —</div>
+      <div id="task-hint">Rechne schriftlich und gib das Ergebnis ein.</div>
+
+      <!-- Schriftliches Rechenschema -->
+      <div id="written-schema">
+        <div id="schema-carry" class="carry-row"></div>
+        <div id="schema-num1"></div>
+        <div id="schema-num2">+ <span id="schema-num2-val"></span></div>
+        <div class="line-separator"></div>
+        <div id="schema-result">?</div>
+      </div>
+    </div>
+
+    <!-- Eingabe -->
+    <div id="input-area">
+      <input
+        id="answer-input"
+        type="number"
+        min="1"
+        max="1999"
+        placeholder="?"
+        autocomplete="off"
+        onkeydown="if(event.key==='Enter') Game.check()"
+      />
+      <button class="btn btn-primary" onclick="Game.check()">✓ Prüfen</button>
+    </div>
+
+    <!-- Feedback -->
+    <div id="feedback" class="hidden"></div>
+
+    <!-- Nächste Aufgabe -->
+    <button
+      id="next-btn"
+      class="btn btn-secondary"
+      style="display:none; margin-top:10px"
+      onclick="Game.next()"
+    >Weiter ➜</button>
+
+  </section>
+
+  <!-- ════════════ ABSCHLUSS-BILDSCHIRM ════════════ -->
+  <section id="screen-finish" class="screen">
+    <div class="trophy">🏆</div>
+    <h2>Klasse gemacht!</h2>
+    <p>Du hast 10 Aufgaben richtig gelöst.</p>
+    <p>Du wirst immer sicherer beim<br>schriftlichen Addieren!</p>
+    <div id="final-stars"></div>
+    <button class="btn btn-primary" onclick="Game.restart()">🚀 Nochmal fliegen</button>
+  </section>
+
+</div><!-- /#app -->
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     JAVASCRIPT – Spiellogik
+══════════════════════════════════════════════════════════════ -->
+<script>
+"use strict";
+
+/* ──────────────────────────────────────────────
+   KONSTANTEN & KONFIGURATION
+────────────────────────────────────────────── */
+
+// Positive Feedback-Texte
+const FEEDBACK_CORRECT = [
+  "Super! ⭐",
+  "Gut gerechnet! 🌟",
+  "Du wirst immer sicherer!",
+  "Klasse! Weiter so! 🚀",
+  "Richtig! Du machst das toll!",
+  "Genau! Prima gerechnet!",
+  "Wunderbar! ⭐",
+  "Sehr gut! Das war schriftliche Addition!",
+];
+
+// Freundliche Hinweise bei Fehler
+const FEEDBACK_WRONG = [
+  "Schau dir den Übertrag noch einmal an. 😊",
+  "Fast! Überprüfe die Zehner-Stelle.",
+  "Probier es nochmal – du schaffst das!",
+  "Schau: Addiere Einer, dann Zehner, dann Hunderter.",
+  "Nicht ganz – denk an den Übertrag!",
+];
+
+// Stufenkonfiguration (level 1–3)
+const LEVELS = [
+  { label: "Stufe 1",  minA: 10,  maxA: 99,  minB: 100, maxB: 499, passes: 4 },
+  { label: "Stufe 2",  minA: 100, maxA: 499, minB: 100, maxB: 499, passes: 4 },
+  { label: "Stufe 3",  minA: 100, maxA: 499, minB: 200, maxB: 499, passes: 99 },
+];
+
+const TOTAL_TASKS  = 10;   // Aufgaben bis zum Abschluss
+const MAX_STARS    = 10;   // Anzeige-Sterne
+
+/* ──────────────────────────────────────────────
+   SPIELZUSTAND
+────────────────────────────────────────────── */
+let state = {
+  currentLevel:  0,      // 0-basierter Index in LEVELS
+  levelPasses:   0,      // richtige Antworten auf dieser Stufe
+  totalCorrect:  0,      // insgesamt richtige Antworten
+  stars:         0,      // gesammelte Sterne
+  num1:          0,
+  num2:          0,
+  answer:        0,
+  attempts:      0,      // Versuche für aktuelle Aufgabe
+};
+
+/* ──────────────────────────────────────────────
+   DOM-REFERENZEN
+────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+
+const screens       = document.querySelectorAll('.screen');
+const progressBar   = $('progress-bar');
+const rocket        = $('rocket');
+const levelBadge    = $('level-badge');
+const starsDisplay  = $('stars-display');
+const feedback      = $('feedback');
+const nextBtn       = $('next-btn');
+const answerInput   = $('answer-input');
+const schemaCarry   = $('schema-carry');
+const schemaN1      = $('schema-num1');
+const schemaN2      = $('schema-num2-val');
+const schemaResult  = $('schema-result');
+const restartBtn    = $('restart-btn');
+
+/* ──────────────────────────────────────────────
+   SOUND (optional, Web-Audio-API – kein Ext.)
+────────────────────────────────────────────── */
+let soundEnabled = true;
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { soundEnabled = false; }
+  }
+  return audioCtx;
+}
+
+// Einfacher Ton: Frequenz, Dauer in ms, Wellenform
+function playTone(freq, duration, type = 'sine', volume = 0.18) {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration / 1000);
+  } catch(e) {}
+}
+
+function soundCorrect() {
+  playTone(523, 120); // C5
+  setTimeout(() => playTone(659, 120), 130); // E5
+  setTimeout(() => playTone(784, 200), 260); // G5
+}
+
+function soundWrong() {
+  playTone(330, 200, 'triangle', 0.12);
+}
+
+function soundStar() {
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playTone(f, 100), i * 80));
+}
+
+// Ton-Schalter
+$('sound-toggle').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  $('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+});
+
+/* ──────────────────────────────────────────────
+   HILFSFUNKTIONEN – Aufgabengenerierung
+────────────────────────────────────────────── */
+
+// Zufallszahl im Bereich [min, max]
+function rand(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// Prüft, ob eine Addition einen Übertrag erzeugt
+function hasCarry(a, b) {
+  const e1 = a % 10,        e2 = b % 10;
+  const z1 = Math.floor(a / 10) % 10, z2 = Math.floor(b / 10) % 10;
+  const h1 = Math.floor(a / 100),     h2 = Math.floor(b / 100);
+  const carryE = (e1 + e2) >= 10;
+  const carryZ = (z1 + z2 + (carryE ? 1 : 0)) >= 10;
+  return carryE || carryZ;
+}
+
+// Generiert eine Aufgabe passend zur aktuellen Stufe.
+// Stellt sicher, dass ein Übertrag vorhanden ist.
+function generateTask() {
+  const cfg = LEVELS[state.currentLevel];
+  let a, b;
+  let tries = 0;
+  do {
+    a = rand(cfg.minA, cfg.maxA);
+    b = rand(cfg.minB, cfg.maxB);
+    tries++;
+  } while (!hasCarry(a, b) && tries < 50);
+
+  // Auf Stufe 3: mehrfacher Übertrag erwünscht
+  if (state.currentLevel === 2) {
+    tries = 0;
+    do {
+      a = rand(cfg.minA, cfg.maxA);
+      b = rand(cfg.minB, cfg.maxB);
+      tries++;
+    } while (!(hasCarry(a, b) && hasCarry(Math.floor(a/10), Math.floor(b/10))) && tries < 80);
+  }
+
+  // Kleinere Zahl immer unten (b >= a)
+  if (a > b) [a, b] = [b, a];
+
+  state.num1   = b;   // größere Zahl oben
+  state.num2   = a;   // kleinere Zahl unten
+  state.answer = a + b;
+  state.attempts = 0;
+}
+
+/* ──────────────────────────────────────────────
+   SCHRIFTLICHES RECHENSCHEMA (visuell)
+────────────────────────────────────────────── */
+function renderSchema(num1, num2) {
+  // Übertrags-Berechnung pro Stelle
+  const e1 = num1 % 10, e2 = num2 % 10;
+  const z1 = Math.floor(num1 / 10) % 10, z2 = Math.floor(num2 / 10) % 10;
+  const h1 = Math.floor(num1 / 100),     h2 = Math.floor(num2 / 100);
+
+  const carryE = (e1 + e2) >= 10 ? 1 : 0;
+  const carryZ = (z1 + z2 + carryE) >= 10 ? 1 : 0;
+
+  // Übertrag-Zeile (leer wenn kein Übertrag)
+  let carryStr = '';
+  if (carryZ) carryStr = '¹';
+  if (carryE) carryStr = (carryZ ? '¹' : '') + ' ¹';
+  // Einfachere Darstellung: zeige 1 an der richtigen Stelle
+  const carryRow = buildCarryRow(num1, carryE, carryZ);
+  schemaCarry.innerHTML = carryRow;
+
+  // Zahlen rechtsbündig auf 3 Stellen
+  schemaN1.textContent = pad3(num1);
+  schemaN2.textContent = pad3(num2);
+  schemaResult.textContent = '?';
+}
+
+// Baut Übertrag-Anzeige (Positionen über Zehner / Hunderter)
+function buildCarryRow(num1, carryE, carryZ) {
+  if (!carryE && !carryZ) return '&nbsp;';
+  // 4-stellig dargestellt (Tausender immer 0 bei uns)
+  // Positionen: _ H Z E  (Leerzeichen + 3 Ziffern)
+  let h = '&nbsp;', z = '&nbsp;', e = '&nbsp;', s = '&nbsp;';
+  if (carryE) z = '<span style="color:var(--blue);font-size:.9em">¹</span>';
+  if (carryZ) h = '<span style="color:var(--blue);font-size:.9em">¹</span>';
+  return `${s}${h}${z}${e}`;
+}
+
+function pad3(n) {
+  // linksbündige Leerzeichen durch nbsp ersetzen für feste Breite
+  const s = String(n);
+  return s.padStart(3, '\u00A0');
+}
+
+/* ──────────────────────────────────────────────
+   STERN-ANZEIGE
+────────────────────────────────────────────── */
+function renderStars() {
+  starsDisplay.innerHTML = '';
+  for (let i = 0; i < MAX_STARS; i++) {
+    const span = document.createElement('span');
+    span.className = 'star-icon' + (i < state.stars ? ' earned' : '');
+    span.textContent = '★';
+    starsDisplay.appendChild(span);
+  }
+}
+
+/* ──────────────────────────────────────────────
+   RAKETEN-POSITION
+────────────────────────────────────────────── */
+function updateRocket() {
+  const pct = Math.min((state.totalCorrect / TOTAL_TASKS) * 88, 88);
+  rocket.style.left = pct + '%';
+}
+
+/* ──────────────────────────────────────────────
+   BILDSCHIRM-WECHSEL
+────────────────────────────────────────────── */
+function showScreen(id) {
+  screens.forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+/* ──────────────────────────────────────────────
+   GAME-OBJEKT (öffentliche API)
+────────────────────────────────────────────── */
+const Game = {
+
+  // Spiel starten
+  start() {
+    state = {
+      currentLevel: 0,
+      levelPasses:  0,
+      totalCorrect: 0,
+      stars:        0,
+      num1: 0, num2: 0, answer: 0, attempts: 0,
+    };
+    restartBtn.style.display = 'block';
+    showScreen('screen-game');
+    renderStars();
+    updateRocket();
+    levelBadge.textContent = LEVELS[0].label;
+    progressBar.style.width = '0%';
+    hideFeedback();
+    nextBtn.style.display = 'none';
+    Game.loadTask();
+  },
+
+  // Aufgabe laden und anzeigen
+  loadTask() {
+    generateTask();
+    renderSchema(state.num1, state.num2);
+    answerInput.value = '';
+    answerInput.disabled = false;
+    answerInput.focus();
+    hideFeedback();
+    nextBtn.style.display = 'none';
+
+    // Aufgabe als Text (Screenreader + visuell)
+    $('task-question').textContent = `${state.num1} + ${state.num2}`;
+    $('task-hint').textContent = 'Rechne schriftlich – vergiss den Übertrag nicht!';
+  },
+
+  // Antwort prüfen
+  check() {
+    const val = parseInt(answerInput.value, 10);
+    if (isNaN(val) || answerInput.value.trim() === '') {
+      showFeedback('Gib bitte eine Zahl ein. 🙂', 'wrong');
+      return;
+    }
+
+    state.attempts++;
+
+    if (val === state.answer) {
+      // ── RICHTIG ──────────────────────────────
+      soundCorrect();
+      state.totalCorrect++;
+      state.levelPasses++;
+      state.stars = Math.min(state.stars + 1, MAX_STARS);
+
+      // Schema-Ergebnis aufdecken
+      schemaResult.textContent = state.answer;
+
+      const msg = FEEDBACK_CORRECT[Math.floor(Math.random() * FEEDBACK_CORRECT.length)];
+      showFeedback(msg, 'correct');
+      soundStar();
+
+      renderStars();
+      updateRocket();
+      updateProgress();
+      answerInput.disabled = true;
+
+      // Automatischer Levelaufstieg
+      if (state.levelPasses >= LEVELS[state.currentLevel].passes &&
+          state.currentLevel < LEVELS.length - 1) {
+        state.currentLevel++;
+        state.levelPasses = 0;
+        levelBadge.textContent = LEVELS[state.currentLevel].label;
+        // kurze Benachrichtigung
+        setTimeout(() => {
+          showFeedback(`⭐ Neue Stufe: ${LEVELS[state.currentLevel].label}!`, 'correct');
+        }, 700);
+      }
+
+      // Spiel beendet?
+      if (state.totalCorrect >= TOTAL_TASKS) {
+        setTimeout(() => Game.finish(), 1400);
+      } else {
+        nextBtn.style.display = 'inline-block';
+      }
+
+    } else {
+      // ── FALSCH ───────────────────────────────
+      soundWrong();
+      const msg = FEEDBACK_WRONG[Math.floor(Math.random() * FEEDBACK_WRONG.length)];
+      showFeedback(msg, 'wrong');
+      answerInput.value = '';
+      answerInput.focus();
+    }
+  },
+
+  // Nächste Aufgabe
+  next() {
+    Game.loadTask();
+  },
+
+  // Abschluss
+  finish() {
+    restartBtn.style.display = 'none';
+    // Sterne-Anzeige auf Abschluss-Screen
+    const starStr = '★'.repeat(state.stars) + '☆'.repeat(MAX_STARS - state.stars);
+    $('final-stars').textContent = starStr;
+    showScreen('screen-finish');
+    // Kleines Ton-Feuerwerk
+    [0, 200, 400, 600].forEach(d =>
+      setTimeout(() => soundStar(), d)
+    );
+  },
+
+  // Neustart
+  restart() {
+    showScreen('screen-start');
+    restartBtn.style.display = 'none';
+  },
+};
+
+/* ──────────────────────────────────────────────
+   FEEDBACK-HELFER
+────────────────────────────────────────────── */
+function showFeedback(msg, type) {
+  feedback.textContent = msg;
+  feedback.className = type;
+  feedback.style.opacity = '1';
+}
+
+function hideFeedback() {
+  feedback.className = 'hidden';
+  feedback.textContent = '';
+  feedback.style.opacity = '0';
+}
+
+/* ──────────────────────────────────────────────
+   FORTSCHRITTS-BALKEN
+────────────────────────────────────────────── */
+function updateProgress() {
+  const pct = (state.totalCorrect / TOTAL_TASKS) * 100;
+  progressBar.style.width = pct + '%';
+}
+
+/* ──────────────────────────────────────────────
+   Initialisierung: Startbildschirm zeigen
+────────────────────────────────────────────── */
+showScreen('screen-start');
+
+</script>
+</body>
+</html>
